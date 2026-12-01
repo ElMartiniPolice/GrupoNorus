@@ -12,8 +12,8 @@
  * cierra la sesión actual (invalida el refresh token en el servidor y
  * limpia la sesión local → vuelve a la pantalla de login).
  */
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, Platform, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, useWindowDimensions } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, BottomTabBar } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,11 +31,13 @@ import IncidenciaDetailScreen from '../screens/incidents/IncidenciaDetailScreen'
 import CreateIncidentScreen from '../screens/incidents/CreateIncidentScreen';
 import RoomsScreen from '../screens/rooms/RoomsScreen';
 import RoomDetailScreen from '../screens/rooms/RoomDetailScreen';
+import ValidacionesHabitacionesScreen from '../screens/rooms/ValidacionesHabitacionesScreen';
 import ObjetosPerdidosScreen from '../screens/rooms/ObjetosPerdidosScreen';
 import AlertasScreen from '../screens/alertas/AlertasScreen';
 import UsuariosScreen from '../screens/admin/UsuariosScreen';
 import UsuarioFormScreen from '../screens/admin/UsuarioFormScreen';
 import PerfilScreen from '../screens/auth/PerfilScreen';
+import ChecklistsScreen from '../screens/admin/ChecklistsScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -51,6 +53,8 @@ const TAB_ICONS = {
   Alertas: 'notifications',
   Usuarios: 'people',
   Perfil: 'person',
+  Checklists: 'list',
+  Validaciones: 'checkmark-circle',
 };
 
 const TAB_SCREENS = {
@@ -62,14 +66,16 @@ const TAB_SCREENS = {
   Usuarios: UsuariosScreen,
   'Objetos perdidos': ObjetosPerdidosScreen,
   Perfil: PerfilScreen,
+  Checklists: ChecklistsScreen,
+  Validaciones: ValidacionesHabitacionesScreen,
 };
 
 function tabsForRole(rol) {
   if (rol === 'ADMINISTRADOR') {
-    return ['Panel', 'Tareas', 'Habitaciones', 'Incidencias', 'Objetos perdidos', 'Alertas', 'Usuarios', 'Perfil'];
+    return ['Panel', 'Tareas', 'Habitaciones', 'Validaciones', 'Incidencias', 'Objetos perdidos', 'Alertas', 'Usuarios', 'Checklists', 'Perfil'];
   }
   if (rol === 'RECEPCION' || rol === 'SUPERVISOR') {
-    return ['Tareas', 'Habitaciones', 'Incidencias', 'Objetos perdidos', 'Alertas', 'Perfil'];
+    return ['Tareas', 'Habitaciones', 'Validaciones', 'Incidencias', 'Objetos perdidos', 'Alertas', 'Perfil'];
   }
   return ['Tareas', 'Incidencias', 'Objetos perdidos', 'Alertas', 'Habitaciones', 'Perfil'];
 }
@@ -85,6 +91,8 @@ function TabIcon({ icon, color, badge }) {
     notifications: 'notifications',
     people: 'people',
     person: 'person',
+  list: 'list',
+  'checkmark-circle': 'checkmark-circle',
   };
 
   const ioniconName = iconMap[icon] || 'home';
@@ -121,6 +129,10 @@ function HeaderRight() {
 /** Menú lateral visible en web ancho; permite navegar entre las rutas reales. */
 function DesktopSidebar({ state, descriptors, navigation, unreadCount }) {
   const { user, logout } = useAuth();
+  const [altoContenidoMenu, setAltoContenidoMenu] = useState(0);
+  const [altoVisibleMenu, setAltoVisibleMenu] = useState(0);
+  const [menuAlFinal, setMenuAlFinal] = useState(false);
+  const menuPuedeBajar = altoContenidoMenu > altoVisibleMenu + 8;
   return (
     <View style={styles.sidebar} accessibilityLabel="Navegación principal">
       <View style={styles.sidebarBrand}>
@@ -130,6 +142,19 @@ function DesktopSidebar({ state, descriptors, navigation, unreadCount }) {
         <Text style={styles.sidebarOverline}>CENTRO DE OPERACIONES</Text>
       </View>
       <View style={styles.sidebarLinks}>
+        <ScrollView
+          className="sidebar-scroll"
+          style={styles.sidebarScroll}
+          contentContainerStyle={styles.sidebarLinksContent}
+          showsVerticalScrollIndicator={false}
+          onLayout={(event) => setAltoVisibleMenu(event.nativeEvent.layout.height)}
+          onContentSizeChange={(_, height) => setAltoContenidoMenu(height)}
+          onScroll={(event) => {
+            const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+            setMenuAlFinal(contentOffset.y + layoutMeasurement.height >= contentSize.height - 8);
+          }}
+          scrollEventThrottle={16}
+        >
         {state.routes.map((route, index) => {
           const selected = state.index === index;
           const label = descriptors[route.key]?.options?.title || route.name;
@@ -152,11 +177,17 @@ function DesktopSidebar({ state, descriptors, navigation, unreadCount }) {
             </TouchableOpacity>
           );
         })}
+        </ScrollView>
+        {menuPuedeBajar && !menuAlFinal ? (
+          <View pointerEvents="none" style={styles.menuScrollCue}>
+            <Ionicons name="chevron-down" size={15} color={colors.primarySoft} />
+          </View>
+        ) : null}
       </View>
       <View style={styles.sidebarBottom}>
         <View style={styles.sidebarProfile}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{(user?.nombre || 'N').charAt(0).toUpperCase()}</Text></View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.profileIdentity}>
             <Text style={styles.profileName} numberOfLines={1}>{user?.nombre || 'Usuario'}</Text>
             <Text style={styles.profileRole} numberOfLines={1}>{user?.rol_nombre || 'NORUS'}</Text>
           </View>
@@ -297,7 +328,10 @@ const styles = StyleSheet.create({
   sidebarLogoSmall: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.primarySoft, letterSpacing: 2, marginTop: -4 },
   sidebarLine: { height: 1, backgroundColor: '#52758D', marginVertical: 23 },
   sidebarOverline: { fontFamily: fonts.bodyBold, fontSize: 9, letterSpacing: 1.4, color: colors.primarySoft },
-  sidebarLinks: { flex: 1, gap: 5 },
+  sidebarLinks: { flex: 1, minHeight: 0, position: 'relative' },
+  sidebarScroll: { flex: 1 },
+  sidebarLinksContent: { gap: 5, paddingBottom: 16 },
+  menuScrollCue: { position: 'absolute', right: 14, bottom: 3, width: 24, height: 20, alignItems: 'center', justifyContent: 'center', opacity: 0.38 },
   sideLink: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 46, borderRadius: 11, paddingHorizontal: 15 },
   sideLinkActive: { backgroundColor: colors.white },
   sideLinkText: { flex: 1, fontFamily: fonts.bodyBold, color: '#D3E5F1', fontSize: 14 },
@@ -306,10 +340,11 @@ const styles = StyleSheet.create({
   sideCountText: { color: colors.white, fontFamily: fonts.bodyBold, fontSize: 11 },
   sidebarBottom: { borderTopWidth: 1, borderTopColor: '#52758D', paddingTop: 20 },
   sidebarProfile: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 15 },
-  avatar: { width: 35, height: 35, borderRadius: 12, backgroundColor: colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
+  avatar: { width: 35, height: 35, flexShrink: 0, borderRadius: 12, backgroundColor: colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
   avatarText: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.white },
-  profileName: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.white },
-  profileRole: { fontFamily: fonts.body, fontSize: 10, color: colors.primarySoft },
+  profileIdentity: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  profileName: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 17, color: colors.white, marginBottom: 4 },
+  profileRole: { fontFamily: fonts.body, fontSize: 9, lineHeight: 13, color: colors.primarySoft },
   signOut: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 },
   signOutText: { fontFamily: fonts.body, color: colors.primarySoft, fontSize: 13 },
 

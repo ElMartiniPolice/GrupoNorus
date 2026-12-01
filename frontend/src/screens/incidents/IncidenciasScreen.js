@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { incidentService } from '../../services/incidentService';
-import { colors, fonts, spacing, radius, severityColor } from '../../theme';
+import { colors, fonts, spacing, radius, severityColor, severityTextColor, incidentStatusTextColor } from '../../theme';
 import {
   Badge,
   EmptyState,
@@ -267,7 +267,7 @@ export default function IncidenciasScreen({ navigation }) {
                           : 'Área General'}
                       </Text>
                     </View>
-                    <Badge label={inc.severidad} color={colorSev} />
+                    <Badge label={inc.severidad} color={colorSev} textColor={severityTextColor[inc.severidad]} prominent />
                   </View>
 
                   <Text style={styles.cardTitulo} numberOfLines={2}>
@@ -307,6 +307,8 @@ export default function IncidenciasScreen({ navigation }) {
                           ? colors.primaryLight
                           : colors.gold
                       }
+                      textColor={incidentStatusTextColor[estado]}
+                      prominent
                     />
                   </View>
                 </View>

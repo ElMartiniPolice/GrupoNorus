@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { roomService } from '../../services/roomService';
 import { userService } from '../../services/userService';
-import { colors, fonts, spacing, radius, roomEstadoColor } from '../../theme';
+import { colors, fonts, spacing, radius, roomEstadoColor, roomEstadoTextColor } from '../../theme';
 import { Badge, Button, Card, ChipSelect, EmptyState, ErrorBanner, Input, Loading, Screen, makeErrorHandler } from '../../components/ui';
 import { habLabel } from '../../utils/labels';
 
@@ -160,7 +160,7 @@ export default function RoomsScreen({ navigation }) {
         </View>
       </View>
 
-      <View style={styles.resultHead}><Text style={styles.results}>Habitaciones encontradas: {filtered.length}</Text><Text style={styles.results}>Selecciona una para ver el detalle</Text></View>
+      <View style={styles.resultHead}><Text style={styles.results}>Habitaciones encontradas: {filtered.length}</Text><Text style={styles.results}>Selecciona una habitación para ver el detalle</Text></View>
       {!rooms && !error ? <Loading label="Cargando habitaciones…" /> : null}
       {rooms && filtered.length === 0 && !error ? <EmptyState message="No encontramos habitaciones con estos filtros." icon="⌕" /> : null}
       <View style={styles.grid}>
@@ -170,56 +170,58 @@ export default function RoomsScreen({ navigation }) {
           return (
             <View key={r.id} style={[styles.roomCard, { width: gridWidth }]}>
               <View style={[styles.roomStrip, { backgroundColor: color }]} />
-              <View style={styles.roomInner}>
+              <TouchableOpacity
+                style={styles.roomInner}
+                onPress={() => navigation.navigate('RoomDetail', { id: r.id })}
+                accessibilityRole="button"
+                accessibilityLabel={`Ver detalle de habitacion ${r.numero}`}
+                activeOpacity={0.88}
+              >
                 <View style={styles.roomHeader}>
                   <View style={styles.roomIcon}><Ionicons name="bed-outline" size={21} color={colors.primary} /></View>
-                  <Badge label={stateMeta?.text || r.estado || '—'} color={color} />
+                  <Badge label={stateMeta?.text || r.estado || '\u2014'} color={color} textColor={roomEstadoTextColor[r.estado]} prominent />
                 </View>
-                <Text style={styles.roomName}>Habitación {habLabel(r)}</Text>
+                <Text style={styles.roomName}>{`Habitaci\u00f3n ${habLabel(r)}`}</Text>
                 <Text style={styles.roomType}>{tipoLabel(r.tipo)}</Text>
                 <Text style={styles.assigneeText}>
                   Responsable: {r.asignada_a ? `${r.asignada_a.nombre} ${r.asignada_a.apellido || ''}`.trim() : 'Sin asignar'}
                 </Text>
                 <View style={styles.divider} />
-                <View style={styles.roomBottom}>
-                  <View style={styles.roomInventory}><Ionicons name={r.items_faltantes_count > 0 ? 'alert-circle-outline' : 'checkmark-circle-outline'} size={16} color={r.items_faltantes_count > 0 ? colors.coral : colors.primaryLight} />
-                    <Text style={styles.inventoryText}>{r.items_faltantes_count > 0 ? `${r.items_faltantes_count} faltante(s)` : 'Inventario OK'}</Text>
-                  </View>
-                  <View style={styles.roomActions}>
-                    <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('RoomDetail', { id: r.id })} accessibilityRole="button">
-                      <Text style={styles.openText}>Ver detalle</Text><Ionicons name="arrow-forward" size={15} color={colors.primaryLight} />
-                    </TouchableOpacity>
-                    {puedeAsignar ? (
-                      <TouchableOpacity
-                        style={styles.actionButton}
-                        onPress={() => {
-                          setAsignandoId(asignandoId === r.id ? null : r.id);
-                          setResponsableNuevo(r.asignada_a?.id || null);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Asignar housekeeping a habitación ${r.numero}`}
-                      >
-                        <Ionicons name="people-outline" size={16} color={colors.primaryLight} />
-                        <Text style={styles.openText}>Asignar</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
+                <View style={styles.roomInventory}>
+                  <Ionicons name={r.items_faltantes_count > 0 ? 'alert-circle-outline' : 'checkmark-circle-outline'} size={16} color={r.items_faltantes_count > 0 ? colors.coral : colors.primaryLight} />
+                  <Text style={styles.inventoryText}>{r.items_faltantes_count > 0 ? `${r.items_faltantes_count} faltante(s)` : 'Inventario OK'}</Text>
                 </View>
-                {asignandoId === r.id ? (
-                  <View style={styles.assignPanel}>
-                    <ChipSelect
-                      label="Mucama encargada"
-                      options={housekeepers}
-                      value={responsableNuevo}
-                      onChange={setResponsableNuevo}
-                      keyBy="id"
-                      labelKey="nombre"
-                    />
-                    {housekeepers.length === 0 ? <Text style={styles.noStaff}>No hay personal activo de housekeeping.</Text> : null}
-                    <Button title="Guardar asignación" onPress={() => asignarHabitacion(r.id)} loading={saving} disabled={saving || housekeepers.length === 0} />
-                  </View>
-                ) : null}
-              </View>
+              </TouchableOpacity>
+              {puedeAsignar ? (
+                <View style={styles.roomActions}>
+                  <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => {
+                      setAsignandoId(asignandoId === r.id ? null : r.id);
+                      setResponsableNuevo(r.asignada_a?.id || null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Asignar housekeeping a habitacion ${r.numero}`}
+                  >
+                    <Ionicons name="people-outline" size={16} color={colors.primaryLight} />
+                    <Text style={styles.openText}>Asignar</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+              {asignandoId === r.id ? (
+                <View style={styles.assignPanel}>
+                  <ChipSelect
+                    label="Mucama encargada"
+                    options={housekeepers}
+                    value={responsableNuevo}
+                    onChange={setResponsableNuevo}
+                    keyBy="id"
+                    labelKey="nombre"
+                  />
+                  {housekeepers.length === 0 ? <Text style={styles.noStaff}>No hay personal activo de housekeeping.</Text> : null}
+                  <Button title={'Guardar asignaci\u00f3n'} onPress={() => asignarHabitacion(r.id)} loading={saving} disabled={saving || housekeepers.length === 0} />
+                </View>
+              ) : null}
             </View>
           );
         })}
@@ -266,7 +268,7 @@ const styles = StyleSheet.create({
   roomBottom: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   roomInventory: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   inventoryText: { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted },
-  roomActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  roomActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 12, paddingHorizontal: 19, paddingBottom: 12 },
   actionButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5 },
   assignPanel: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border, gap: 8 },
   noStaff: { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted },

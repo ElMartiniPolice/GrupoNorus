@@ -8,7 +8,7 @@
  * estado adjuntando fotografía y ver el registro fotográfico y el historial
  * de cambios (sin datos de huéspedes ni estadías).
  */
-import React, { useCallback, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { Alert, Platform, StyleSheet, Text, View, Image, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,8 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../../context/AuthContext';
 import { roomService } from '../../services/roomService';
 import { evidenceService } from '../../services/evidenceService';
-import { colors, fonts, spacing, radius, roomEstadoColor } from '../../theme';
-import checklistTypes from '../../checklistTypes';
+import { colors, fonts, spacing, radius, roomEstadoColor, roomEstadoTextColor } from '../../theme';
 import {
   Badge,
   Button,
@@ -29,6 +28,7 @@ import {
   Row,
   Screen,
   SectionTitle,
+  SuccessToast,
   formatFecha,
   makeErrorHandler,
 } from '../../components/ui';
@@ -36,9 +36,9 @@ import ChecklistComponent from '../../components/ChecklistComponent';
 import { habLabel } from '../../utils/labels';
 import { resolveMediaUrl } from '../../utils/media';
 
-const ESTADOS_HABITACION = ['DISPONIBLE', 'OCUPADA', 'LIMPIEZA', 'MANTENCION'];
-const ESTADO_ICON = { DISPONIBLE: 'checkmark-circle-outline', OCUPADA: 'bed-outline', LIMPIEZA: 'sparkles-outline', MANTENCION: 'construct-outline' };
-const ESTADO_TEXTO = { DISPONIBLE: 'Disponible', OCUPADA: 'Ocupada', LIMPIEZA: 'Limpieza', MANTENCION: 'Mantención' };
+const ESTADOS_HABITACION = ['DISPONIBLE', 'OCUPADA', 'SUCIA', 'LIMPIEZA', 'MANTENCION'];
+const ESTADO_ICON = { DISPONIBLE: 'checkmark-circle-outline', OCUPADA: 'bed-outline', SUCIA: 'alert-circle-outline', LIMPIEZA: 'sparkles-outline', MANTENCION: 'construct-outline' };
+const ESTADO_TEXTO = { DISPONIBLE: 'Disponible', OCUPADA: 'Ocupada', SUCIA: 'Sucia', LIMPIEZA: 'Limpieza', MANTENCION: 'Mantención' };
 
 const CATEGORIA_LABELS = {
   BLANQUERIA: 'Blanquería',
@@ -84,10 +84,10 @@ export default function RoomDetailScreen({ route }) {
   const puedeCambiarEstado = puedeGestionar || esOperario;
 
   const [room, setRoom] = useState(null);
-  const [checklistHabitacion, setChecklistHabitacion] = useState([]);
-  const [checklistArea, setChecklistArea] = useState([]);
   const [checklistVisible, setChecklistVisible] = useState(false);
-  const [checklistTipo, setChecklistTipo] = useState('');
+  const [checklistItems, setChecklistItems] = useState([]);
+  const [checklistCargando, setChecklistCargando] = useState(true);
+  const [estadoPendiente, setEstadoPendiente] = useState(null);
   const [cambios, setCambios] = useState([]);
   const [foto, setFoto] = useState(null);
   const [estadias, setEstadias] = useState([]);
@@ -126,28 +126,20 @@ export default function RoomDetailScreen({ route }) {
       setEvidencias(Array.isArray(ev) ? ev : []);
       setCambios(Array.isArray(ca) ? ca : []);
       setInventario(Array.isArray(inv) ? inv : []);
-
-      /** HU-10/HU-11: Cargar checklist según tipo de habitación */
-      if (r && r.tipo) {
-        const tipoHabitacion = r.tipo.nombre || r.tipo || 'ESTANDAR';
-        const checklist = checklistTypes.getChecklistHabitacion(tipoHabitacion);
-        setChecklistHabitacion(checklistTypes.crearEstadoChecklist(checklist));
-        setChecklistTipo(tipoHabitacion);
-      }
-
-      /** HU-12: Cargar checklist del área si el usuario es de ese área */
-      if (r && r.area_nombre && (esRecepcion || esOperario)) {
-        const area = r.area_nombre;
-        const areaChecklist = checklistTypes.getChecklistArea(area);
-        setChecklistArea(checklistTypes.crearEstadoChecklist(areaChecklist));
+      if (user?.rol_nombre) {
+        setChecklistCargando(true);
+        const cargoChecklist = await roomService.checklistCargo(user.rol_nombre, r.id).catch(() => []);
+        setChecklistItems(cargoChecklist.map((item) => ({ id: item.id, label: item.titulo, completed: false })));
+        setChecklistCargando(false);
       }
 
       setError('');
     } catch (e) {
+      setChecklistCargando(false);
       const m = onError(e);
       if (m) setError(m);
     }
-  }, [id, onError, esRecepcion, esOperario]);
+  }, [id, onError, esRecepcion, esOperario, user?.rol_nombre]);
 
   useFocusEffect(
     useCallback(() => {
@@ -175,7 +167,7 @@ export default function RoomDetailScreen({ route }) {
   const checkout = () =>
     accion(
       () => roomService.checkout(activa.id),
-      'Check-out registrado. La habitación quedó en LIMPIEZA.',
+      'Check-out registrado. La habitación quedó SUCIA y espera inicio de limpieza.',
     );
 
   const guardarCheckin = () => {
@@ -243,14 +235,15 @@ export default function RoomDetailScreen({ route }) {
 
   const cambiarEstado = (nuevo) => {
     if (room.estado === nuevo) return;
-
-    /** HU-11: Validar checklist antes de permitir DISPONIBLE */
-    if (nuevo === 'DISPONIBLE' && checklistTipo) {
-      const requiere = checklistTypes.requiereChecklistParaDisponible(checklistTipo);
-      if (requiere && !todosCompletados(checklistHabitacion)) {
-        setMsg('Debe completar el checklist de limpieza antes de cambiar el estado a Disponible.');
-        return;
-      }
+    if (esOperario && room.estado === 'SUCIA' && nuevo === 'LIMPIEZA') {
+      setChecklistItems((items) => items.map((item) => ({ ...item, completed: false })));
+      setEstadoPendiente(nuevo);
+      setChecklistVisible(true);
+      return;
+    }
+    if (esOperario && room.estado === 'LIMPIEZA' && nuevo === 'DISPONIBLE' && !foto) {
+      setError('Adjunte una fotografía para solicitar la validación de disponibilidad.');
+      return;
     }
 
     accion(
@@ -264,11 +257,23 @@ export default function RoomDetailScreen({ route }) {
         /** HU-11: Después de completar, marcar checklist como done */
         if (nuevo === 'DISPONIBLE') {
           setChecklistVisible(false);
-          setMsg('Habitación disponible. Checklist verificado.');
+          setMsg('Solicitud de disponibilidad enviada para validación.');
         }
       },
       'Estado actualizado.',
     );
+  };
+
+  const enviarChecklist = async (items) => {
+    setChecklistItems(items);
+    if (!foto) return setError('Adjunte una foto para continuar.');
+    if (items.some((item) => !item.completed)) return setError('Complete todos los puntos de la checklist.');
+    await accion(async () => {
+      await roomService.cambiarEstado(id, estadoPendiente, foto, items.map(({ id: itemId, completed }) => ({ id: itemId, completed })));
+      setFoto(null);
+      setChecklistVisible(false);
+      setEstadoPendiente(null);
+    }, estadoPendiente === 'DISPONIBLE' ? 'Solicitud enviada. La habitación espera validación de supervisión.' : 'Limpieza iniciada con checklist y fotografía.');
   };
 
   const reportarFaltanteItem = (itemId) => {
@@ -360,16 +365,12 @@ export default function RoomDetailScreen({ route }) {
   }
 
   return (
+    <View style={styles.screenWrap}>
     <Screen>
       <View style={styles.container}>
-        <View style={styles.detailIntro}><Text style={styles.detailOverline}>HABITACIONES / DETALLE</Text><Text style={styles.detailIntroTitle}>Habitación {habLabel(room)}</Text><Text style={styles.detailIntroCaption}>Información, estadías, inventario y registro de actividades.</Text></View>
         {error ? <ErrorBanner message={error} /> : null}
-        {msg ? (
-          <View style={styles.okBanner}>
-            <Text style={styles.okText}>{msg}</Text>
-          </View>
-        ) : null}
-
+        <SuccessToast message={msg} />
+        <View style={styles.detailIntro}><Text style={styles.detailOverline}>HABITACIONES / DETALLE</Text><Text style={styles.detailIntroTitle}>Habitación {habLabel(room)}</Text><Text style={styles.detailIntroCaption}>Información, estadías, inventario y registro de actividades.</Text></View>
         <Card elevationLevel="level2" style={styles.roomHero}>
           <View style={styles.heroIcon}><Ionicons name="bed-outline" size={28} color={colors.primary} /></View>
           <View style={styles.roomHeroText}>
@@ -379,7 +380,7 @@ export default function RoomDetailScreen({ route }) {
           </View>
           <View style={styles.roomHeroStatus}>
             <Text style={styles.heroLabel}>ESTADO ACTUAL</Text>
-            <Badge label={ESTADO_TEXTO[room.estado] || room.estado || '—'} color={roomEstadoColor[room.estado] || colors.textMuted} />
+            <Badge label={ESTADO_TEXTO[room.estado] || room.estado || '—'} color={roomEstadoColor[room.estado] || colors.textMuted} textColor={roomEstadoTextColor[room.estado]} prominent />
           </View>
         </Card>
 
@@ -462,11 +463,34 @@ export default function RoomDetailScreen({ route }) {
               <View style={styles.sectionHeading}><Ionicons name="options-outline" size={22} color={colors.primaryLight} /><Text style={styles.subtitulo}>Actualizar estado</Text></View>
             </View>
             <Text style={styles.helpText}>Selecciona el nuevo estado. Se registrará el cambio en el historial de la habitación.</Text>
+            {checklistVisible ? (
+              <View style={{ marginVertical: spacing.md }}>
+                <Text style={styles.subtitulo}>Checklist para iniciar la limpieza</Text>
+                {checklistCargando ? (
+                  <Text style={styles.checklistEmptyText}>Cargando checklist…</Text>
+                ) : checklistItems.length === 0 ? (
+                  <View style={styles.checklistEmpty}>
+                    <Ionicons name="clipboard-outline" size={24} color={colors.primaryLight} />
+                    <Text style={styles.checklistEmptyTitle}>No hay tareas configuradas</Text>
+                    <Text style={styles.checklistEmptyText}>
+                      Pide al administrador que agregue puntos para {user?.rol_nombre || 'tu cargo'} en todas las habitaciones o para la habitación {habLabel(room)}.
+                    </Text>
+                  </View>
+                ) : (
+                  <ChecklistComponent title="Tareas requeridas" items={checklistItems} onSave={enviarChecklist} />
+                )}
+              </View>
+            ) : null}
+            {esOperario && room.estado === 'LIMPIEZA' && cambios.some((c) => c.pendiente_validacion) ? <Text style={styles.helpText}>Entrega enviada. Pendiente de aprobación de un supervisor o administrador.</Text> : null}
+            {!esOperario && (esAdmin || user?.rol_nombre === 'SUPERVISOR') && room.estado === 'LIMPIEZA' && cambios.some((c) => c.pendiente_validacion) ? (
+              <Button title="Validar y dejar disponible" onPress={() => accion(() => roomService.validarDisponible(id), 'Habitación validada y disponible.')} disabled={busy} />
+            ) : null}
             <Button
-              title={foto ? 'Cambiar fotografía adjunta' : 'Adjuntar fotografía (opcional)'}
-              variant="ghost"
+              title="Adjuntar foto"
+              variant="primary"
               onPress={showImagePicker}
               disabled={busy}
+              style={{ marginBottom: spacing.sm }}
             />
             {foto ? (
               <View style={styles.fotoPreviewWrap}>
@@ -493,7 +517,7 @@ export default function RoomDetailScreen({ route }) {
                     disabled={busy || selected}
                   >
                     <View style={[styles.estadoIcon, { backgroundColor: color + '20' }]}><Ionicons name={ESTADO_ICON[estado]} size={21} color={estado === 'OCUPADA' ? '#926410' : color} /></View>
-                    <Text style={styles.estadoName}>{ESTADO_TEXTO[estado]}</Text>
+                    <Text style={[styles.estadoName, { color: roomEstadoTextColor[estado] || color }]}>{ESTADO_TEXTO[estado]}</Text>
                     {selected ? <View style={styles.actualPill}><Ionicons name="checkmark" size={12} color={colors.primary} /><Text style={styles.actualLabel}>Actual</Text></View> : <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />}
                   </TouchableOpacity>
                 );
@@ -946,6 +970,9 @@ export default function RoomDetailScreen({ route }) {
                 <Text style={styles.histText}>
                   {c.estado_anterior} → {c.estado_nuevo} · {formatFecha(c.fecha)}
                   {c.cambiado_por?.nombre ? ` · ${c.cambiado_por.nombre}` : ''}
+                  {c.resultado_validacion ? ` · Solicitud ${c.resultado_validacion === 'APROBADA' ? 'aprobada' : 'rechazada'}` : ''}
+                  {c.validado_por?.nombre ? ` por ${c.validado_por.nombre}` : ''}
+                  {c.observacion_validacion ? ` · ${c.observacion_validacion}` : ''}
                 </Text>
               </View>
             ))
@@ -973,10 +1000,15 @@ export default function RoomDetailScreen({ route }) {
         ) : null}
       </View>
     </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screenWrap: { flex: 1 },
+  checklistEmpty: { alignItems: 'center', gap: spacing.xs, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.sm },
+  checklistEmptyTitle: { color: colors.primary, fontFamily: fonts.bodyBold, fontSize: 14 },
+  checklistEmptyText: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   container: {
     width: '100%',
     maxWidth: 920,

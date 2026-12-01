@@ -8,11 +8,12 @@ CP-HAB-01: gestión de habitaciones.
 """
 from django.db import models
 
-from apps.users.models import Usuario
+from apps.users.models import Rol, Usuario
 
 ESTADOS_HABITACION = [
     ('DISPONIBLE', 'Disponible'),
     ('OCUPADA', 'Ocupada'),
+    ('SUCIA', 'Sucia'),
     ('LIMPIEZA', 'Limpieza'),
     ('MANTENCION', 'Mantención'),
 ]
@@ -134,6 +135,21 @@ class CambioEstadoHabitacion(models.Model):
         related_name='cambios_estado',
     )
     fecha = models.DateTimeField(auto_now_add=True)
+    checklist = models.JSONField(default=list, blank=True)
+    pendiente_validacion = models.BooleanField(default=False)
+    resultado_validacion = models.CharField(
+        max_length=12,
+        choices=[('APROBADA', 'Aprobada'), ('RECHAZADA', 'Rechazada')],
+        null=True,
+        blank=True,
+    )
+    observacion_validacion = models.CharField(max_length=255, blank=True, default='')
+    validado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='cambios_estado_validados',
+    )
+    validado_en = models.DateTimeField(null=True, blank=True)
+
 
     class Meta:
         db_table = 'cambio_estado_habitacion'
@@ -146,6 +162,25 @@ class CambioEstadoHabitacion(models.Model):
             f'Hab. {self.habitacion_id}: '
             f'{self.estado_anterior} → {self.estado_nuevo}'
         )
+
+
+class ChecklistCargo(models.Model):
+    """Tareas configurables que debe completar un cargo durante el proceso."""
+    cargo = models.ForeignKey(Rol, on_delete=models.CASCADE, related_name='checklists')
+    habitacion = models.ForeignKey(
+        Habitacion, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='checklists_configuradas',
+    )
+    titulo = models.CharField(max_length=160)
+    activo = models.BooleanField(default=True)
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = 'checklist_cargo'
+        ordering = ['cargo__nombre', 'orden', 'id']
+
+    def __str__(self):
+        return f'{self.cargo.nombre}: {self.titulo}'
 
 
 CATEGORIAS_INVENTARIO = [

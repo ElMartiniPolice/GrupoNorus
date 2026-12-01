@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { taskService, ESTADOS_TAREA } from '../../services/taskService';
-import { colors, fonts, spacing, radius, prioridadColor, taskEstadoColor } from '../../theme';
+import { colors, fonts, spacing, radius, prioridadColor, prioridadTextColor, taskEstadoColor, taskEstadoTextColor } from '../../theme';
 import {
   Badge,
   EmptyState,
@@ -208,7 +208,7 @@ export default function TasksScreen({ navigation }) {
                           : 'Área General'}
                       </Text>
                     </View>
-                    <Badge label={estadoLabel(t.estado)} color={colorEstado} />
+                    <Badge label={estadoLabel(t.estado)} color={colorEstado} textColor={taskEstadoTextColor[t.estado]} prominent />
                   </View>
 
                   <Text style={styles.cardTitulo} numberOfLines={2}>
@@ -224,7 +224,7 @@ export default function TasksScreen({ navigation }) {
                   <View style={styles.divider} />
 
                   <View style={styles.cardFoot}>
-                    <Badge label={`Prioridad ${t.prioridad}`} color={colorPrio} />
+                    <Badge label={`Prioridad ${t.prioridad}`} color={colorPrio} textColor={prioridadTextColor[t.prioridad]} prominent />
 
                     {!esOperario && t.asignado_a ? (
                       <View style={styles.asignadoContainer}>

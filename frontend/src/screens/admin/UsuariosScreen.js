@@ -39,6 +39,13 @@ function rolColor(rol) {
   }
 }
 
+function rolTextColor(rol) {
+  if (rol === 'OPERARIO') return '#8A5B00';
+  if (rol === 'RECEPCION') return '#17658C';
+  if (rol === 'ADMINISTRADOR') return colors.primary;
+  return '#58636B';
+}
+
 export default function UsuariosScreen({ navigation }) {
   const { logout } = useAuth();
   const { width } = useWindowDimensions();
@@ -123,6 +130,14 @@ export default function UsuariosScreen({ navigation }) {
             <Ionicons name="people-outline" size={17} color={colors.primary} />
             <Text style={styles.totalText}>{counts.TODOS} registrados</Text>
           </View>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() => navigation.navigate('UsuarioForm')}
+            accessibilityRole="button"
+            accessibilityLabel="Crear usuario"
+          >
+            <Ionicons name="add" size={21} color={colors.white} />
+          </TouchableOpacity>
         </View>
 
         {error ? <ErrorBanner message={error} /> : null}
@@ -199,14 +214,16 @@ export default function UsuariosScreen({ navigation }) {
                     <Badge
                       label={u.is_active !== false ? 'Activo' : 'Inactivo'}
                       color={u.is_active !== false ? colors.primaryLight : colors.textMuted}
+                      textColor={u.is_active !== false ? '#17658C' : '#58636B'}
+                      prominent
                     />
                   </View>
 
                   <View style={styles.divider} />
 
                   <View style={styles.cardFoot}>
-                    <View style={[styles.roleBadge, { backgroundColor: tint + '18' }]}>
-                      <Text style={[styles.roleBadgeText, { color: tint }]}>
+                    <View style={[styles.roleBadge, { backgroundColor: tint + '24', borderColor: tint + '55' }]}>
+                      <Text style={[styles.roleBadgeText, { color: rolTextColor(u.rol_nombre) }]}>
                         {u.rol_nombre || 'Sin rol'}
                       </Text>
                     </View>
@@ -224,14 +241,6 @@ export default function UsuariosScreen({ navigation }) {
         </View>
       </Screen>
 
-      {/* FAB para crear usuario */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => navigation.navigate('UsuarioForm')}
-        activeOpacity={0.85}
-      >
-        <Text style={styles.fabText}>+</Text>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -263,6 +272,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  addButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   totalText: { color: colors.primary, fontFamily: fonts.bodyBold, fontSize: 12 },
   countsRow: { flexDirection: 'row', gap: '1.5%', rowGap: 10, flexWrap: 'wrap', marginBottom: 18 },
@@ -356,44 +373,28 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   roleBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: radius.pill,
+    borderWidth: 1,
   },
   roleBadgeText: {
     fontFamily: fonts.bodyBold,
-    fontSize: 10,
+    fontSize: 12,
     textTransform: 'uppercase',
   },
   areaPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: colors.surfaceBrand,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: radius.pill,
   },
   areaPillText: {
-    fontFamily: fonts.body,
-    fontSize: 11,
-    color: colors.textMuted,
+    fontFamily: fonts.bodyBold,
+    fontSize: 12,
+    color: colors.primary,
   },
-  fab: {
-    position: 'absolute',
-    bottom: 24,
-    right: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.gold,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  fabText: { fontSize: 30, color: colors.primary, fontFamily: fonts.bodyBold },
 });

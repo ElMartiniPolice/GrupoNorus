@@ -22,6 +22,7 @@ import { colors, fonts, spacing, radius } from '../theme';
 import { BRAND_NAME, BRAND_TAGLINE } from '../config';
 import { apiErrorMessage } from '../services/api';
 import { useNotifications } from '../context/NotificationContext';
+import { ToastTrigger } from '../context/ToastContext';
 
 // Card elevation levels — layered depth system
 const CARD_ELEVATION = {
@@ -102,15 +103,16 @@ export function Card({ children, style, onPress, elevationLevel = 'level1' }) {
 }
 
 /** Píldora de estado/severidad/prioridad con color del theme. */
-export function Badge({ label, color = colors.textMuted }) {
+export function Badge({ label, color = colors.textMuted, textColor, prominent = false }) {
   return (
     <View
       style={[
         styles.badge,
-        { backgroundColor: `${color}1E`, borderColor: `${color}55`, boxShadow: 'none' },
+        { backgroundColor: `${color}${prominent ? '30' : '1E'}`, borderColor: `${color}${prominent ? '75' : '55'}`, boxShadow: 'none' },
+        prominent && styles.badgeProminent,
       ]}
     >
-      <Text style={[styles.badgeText, { color }]}>{label}</Text>
+      <Text style={[styles.badgeText, prominent && styles.badgeTextProminent, { color: textColor || color }]}>{label}</Text>
     </View>
   );
 }
@@ -384,11 +386,12 @@ export function Loading({ label = 'Cargando…' }) {
 
 export function ErrorBanner({ message }) {
   if (!message) return null;
-  return (
-    <View style={styles.errorBanner}>
-      <Text style={styles.errorText}>{message}</Text>
-    </View>
-  );
+  return <ToastTrigger message={message} type="error" />;
+}
+
+export function SuccessToast({ message }) {
+  if (!message) return null;
+  return <ToastTrigger message={message} type="success" />;
 }
 
 /** Campana con badge de no leídas (CP-ALE-01). Va en el header. */
@@ -468,6 +471,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   badgeText: { fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 0.5 },
+  badgeProminent: { paddingHorizontal: 12, paddingVertical: 5 },
+  badgeTextProminent: { fontSize: 13, letterSpacing: 0.15 },
   btn: {
     borderRadius: radius.md,
     paddingVertical: 12,

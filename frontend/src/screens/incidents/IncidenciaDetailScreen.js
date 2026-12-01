@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../../context/AuthContext';
 import { incidentService } from '../../services/incidentService';
 import { evidenceService } from '../../services/evidenceService';
-import { colors, fonts, spacing, radius, severityColor } from '../../theme';
+import { colors, fonts, spacing, radius, severityColor, severityTextColor, incidentStatusTextColor } from '../../theme';
 import {
   Badge,
   Button,
@@ -19,6 +19,7 @@ import {
   Loading,
   Row,
   Screen,
+  SuccessToast,
   SectionTitle,
   formatFecha,
   makeErrorHandler,
@@ -211,12 +212,7 @@ export default function IncidenciaDetailScreen({ route }) {
         </View>
 
       {error ? <ErrorBanner message={error} /> : null}
-      {msg ? (
-        <View style={styles.okBanner}>
-          <Ionicons name="checkmark-circle" size={18} color={colors.primaryLight} />
-          <Text style={styles.okText}>{msg}</Text>
-        </View>
-      ) : null}
+      <SuccessToast message={msg} />
 
       {!inc && !error && <Loading label="Cargando información de la incidencia…" />}
 
@@ -242,7 +238,7 @@ export default function IncidenciaDetailScreen({ route }) {
                     : 'Área General (Sin habitación)'}
                 </Text>
               </View>
-              <Badge label={inc.severidad} color={severityColor[inc.severidad] || colors.textMuted} />
+              <Badge label={inc.severidad} color={severityColor[inc.severidad] || colors.textMuted} textColor={severityTextColor[inc.severidad]} prominent />
             </View>
 
             <View style={styles.infoGrid}>
@@ -254,7 +250,15 @@ export default function IncidenciaDetailScreen({ route }) {
                     : 'Áreas comunes / General'
                 }
               />
-              <Row label="Estado" value={estadoLabel(estado)} />
+              <View style={styles.statusRow}>
+                <Text style={styles.statusLabel}>Estado</Text>
+                <Badge
+                  label={estadoLabel(estado)}
+                  color={estado === 'RESUELTA' ? colors.primary : estado === 'ATENDIDA' ? colors.primaryLight : colors.gold}
+                  textColor={incidentStatusTextColor[estado]}
+                  prominent
+                />
+              </View>
               <Row label="Reportada por" value={userLabel(inc.reportada_por)} />
               {inc.reportada_por?.rol_nombre ? (
                 <Row
@@ -484,6 +488,8 @@ const styles = StyleSheet.create({
   },
   heroRoom: { fontFamily: fonts.serif, color: colors.primary, fontSize: 22 },
   infoGrid: { marginTop: 4 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+  statusLabel: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12 },
   descBox: {
     backgroundColor: colors.surface,
     padding: 14,

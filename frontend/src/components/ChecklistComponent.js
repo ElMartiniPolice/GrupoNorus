@@ -102,7 +102,7 @@ export default function ChecklistComponent({
     setItemsLocal(items || []);
   }, [items]);
 
-  const allCompleted = todosCompletados(itemsLocal);
+  const allCompleted = itemsLocal.length > 0 && todosCompletados(itemsLocal);
 
   const completedCount = itemsLocal.filter(
     (item) => item.completed
@@ -145,7 +145,9 @@ export default function ChecklistComponent({
             <View style={styles.progressBar}>
               <View style={styles.progressInfo}>
                 <Text style={styles.progressText}>
-                  {allCompleted
+              {itemsLocal.length === 0
+                ? 'No hay tareas configuradas'
+                : allCompleted
                     ? '✓ Completo'
                     : `${completedCount}/${itemsLocal.length} completado(s)`}
                 </Text>
@@ -212,7 +214,9 @@ export default function ChecklistComponent({
 
         <View style={styles.progressFoot}>
           <Text style={styles.progressTextFoot}>
-            {allCompleted
+            {itemsLocal.length === 0
+              ? 'Checklist sin configurar'
+              : allCompleted
               ? 'Checklist completado'
               : 'Checklist pendiente'}
           </Text>

@@ -9,10 +9,11 @@ from django.db import models
 from rest_framework import serializers
 
 from apps.core.fields import NestedPKRelatedField
-from apps.users.models import Usuario
+from apps.users.models import Rol, Usuario
 from apps.users.serializers import UsuarioMiniSerializer
 from .models import (
     CambioEstadoHabitacion,
+    ChecklistCargo,
     Habitacion,
     ItemInventario,
     PlantillaInventario,
@@ -94,13 +95,29 @@ class CambioEstadoHabitacionSerializer(serializers.ModelSerializer):
     """
     habitacion = HabitacionMiniSerializer(read_only=True)
     cambiado_por = UsuarioMiniSerializer(read_only=True)
+    validado_por = UsuarioMiniSerializer(read_only=True)
 
     class Meta:
         model = CambioEstadoHabitacion
         fields = [
             'id', 'habitacion', 'estado_anterior', 'estado_nuevo',
-            'foto', 'cambiado_por', 'fecha',
+            'foto', 'cambiado_por', 'fecha', 'checklist',
+            'pendiente_validacion', 'resultado_validacion',
+            'observacion_validacion', 'validado_por', 'validado_en',
         ]
+
+
+class ChecklistCargoSerializer(serializers.ModelSerializer):
+    cargo_nombre = serializers.CharField(source='cargo.nombre', read_only=True)
+    cargo = serializers.PrimaryKeyRelatedField(queryset=Rol.objects.all())
+    habitacion_numero = serializers.CharField(source='habitacion.numero', read_only=True, allow_null=True)
+    habitacion = serializers.PrimaryKeyRelatedField(
+        queryset=Habitacion.objects.all(), required=False, allow_null=True,
+    )
+
+    class Meta:
+        model = ChecklistCargo
+        fields = ['id', 'cargo', 'cargo_nombre', 'habitacion', 'habitacion_numero', 'titulo', 'activo', 'orden']
 
 
 class PlantillaInventarioSerializer(serializers.ModelSerializer):

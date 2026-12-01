@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../../context/AuthContext';
 import { taskService, ESTADOS_TAREA } from '../../services/taskService';
 import { evidenceService } from '../../services/evidenceService';
-import { colors, fonts, spacing, radius, prioridadColor, taskEstadoColor } from '../../theme';
+import { colors, fonts, spacing, radius, prioridadColor, prioridadTextColor, taskEstadoColor, taskEstadoTextColor } from '../../theme';
 import {
   Badge,
   Button,
@@ -18,6 +18,7 @@ import {
   Loading,
   Row,
   Screen,
+  SuccessToast,
   formatFecha,
   makeErrorHandler,
 } from '../../components/ui';
@@ -222,12 +223,7 @@ export default function TaskDetailScreen({ route }) {
         </View>
 
       {error ? <ErrorBanner message={error} /> : null}
-      {msg ? (
-        <View style={styles.okBanner}>
-          <Ionicons name="checkmark-circle" size={18} color={colors.primaryLight} />
-          <Text style={styles.okText}>{msg}</Text>
-        </View>
-      ) : null}
+      <SuccessToast message={msg} />
 
       {tarea && (
         <>
@@ -251,7 +247,7 @@ export default function TaskDetailScreen({ route }) {
                     : 'Área General (Sin habitación)'}
                 </Text>
               </View>
-              <Badge label={estadoLabel(tarea.estado)} color={colorEstado} />
+              <Badge label={estadoLabel(tarea.estado)} color={colorEstado} textColor={taskEstadoTextColor[tarea.estado]} prominent />
             </View>
 
             <View style={styles.infoGrid}>
@@ -270,7 +266,10 @@ export default function TaskDetailScreen({ route }) {
               {tarea.asignado_a?.area_nombre ? (
                 <Row label="Área responsable" value={tarea.asignado_a.area_nombre} />
               ) : null}
-              <Row label="Prioridad" value={`Prioridad ${tarea.prioridad}`} />
+              <View style={styles.priorityRow}>
+                <Text style={styles.priorityLabel}>Prioridad</Text>
+                <Badge label={tarea.prioridad} color={colorPrio} textColor={prioridadTextColor[tarea.prioridad]} prominent />
+              </View>
               <Row label="Fecha creación" value={formatFecha(tarea.creada_en)} />
             </View>
 
@@ -303,7 +302,7 @@ export default function TaskDetailScreen({ route }) {
                     <View style={[styles.tileIcon, { backgroundColor: color + '22' }]}>
                       <Ionicons name={ESTADO_ICONS[e] || 'ellipse'} size={18} color={color} />
                     </View>
-                    <Text style={styles.tileText}>{estadoLabel(e)}</Text>
+                    <Text style={[styles.tileText, { color: taskEstadoTextColor[e] || color }]}>{estadoLabel(e)}</Text>
                     {selected ? (
                       <View style={styles.tileCheck}>
                         <Ionicons name="checkmark" size={13} color={colors.primary} />
@@ -509,6 +508,8 @@ const styles = StyleSheet.create({
   },
   heroRoom: { fontFamily: fonts.serif, color: colors.primary, fontSize: 22 },
   infoGrid: { marginTop: 4 },
+  priorityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+  priorityLabel: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12 },
   descBox: {
     backgroundColor: colors.surface,
     padding: 14,

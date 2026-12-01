@@ -44,12 +44,33 @@ export const severityColor = {
   BAJO: colors.primarySoft,
 };
 
+export const severityTextColor = {
+  CRITICO: '#C23E3B',
+  ALTO: '#8A5B00',
+  MEDIO: '#17658C',
+  BAJO: '#527186',
+};
+
+export const incidentStatusTextColor = {
+  REPORTADA: '#8A5B00',
+  ATENDIDA: '#17658C',
+  RESUELTA: colors.primary,
+};
+
 /** Colores por estado de tarea (contrato: PENDIENTE/EN_PROGRESO/COMPLETADA/CANCELADA). */
 export const taskEstadoColor = {
   PENDIENTE: colors.gold,
   EN_PROGRESO: colors.primaryLight,
   COMPLETADA: colors.primary,
   CANCELADA: colors.textMuted,
+};
+
+/** Tonos con más contraste para leer las etiquetas de estado de tareas. */
+export const taskEstadoTextColor = {
+  PENDIENTE: '#8A5B00',
+  EN_PROGRESO: '#17658C',
+  COMPLETADA: colors.primary,
+  CANCELADA: '#58636B',
 };
 
 /** Colores por prioridad de tarea (femenino — contrato tasks). */
@@ -60,10 +81,28 @@ export const prioridadColor = {
   BAJA: colors.primarySoft,
 };
 
+/** Tonos con más contraste para leer las etiquetas de prioridad. */
+export const prioridadTextColor = {
+  CRITICA: '#C23E3B',
+  ALTA: '#8A5B00',
+  MEDIA: '#17658C',
+  BAJA: '#527186',
+};
+
 /** Colores por estado de habitación. */
 export const roomEstadoColor = {
   DISPONIBLE: colors.primaryLight,
   OCUPADA: colors.gold,
   LIMPIEZA: colors.primarySoft,
+  SUCIA: colors.gold,
   MANTENCION: colors.coral,
+};
+
+/** Tonos con más contraste para leer los estados sobre sus fondos claros. */
+export const roomEstadoTextColor = {
+  DISPONIBLE: '#17658C',
+  OCUPADA: '#8A5B00',
+  LIMPIEZA: '#527186',
+  SUCIA: '#8A5B00',
+  MANTENCION: '#C23E3B',
 };

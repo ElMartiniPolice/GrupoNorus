@@ -12,6 +12,7 @@ import { useFonts } from 'expo-font';
 import { colors } from './src/theme';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { NotificationProvider } from './src/context/NotificationContext';
+import { ToastProvider } from './src/context/ToastContext';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import AppNavigator from './src/navigation';
 
@@ -66,7 +67,9 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <NotificationProvider>
-          <Root />
+          <ToastProvider>
+            <Root />
+          </ToastProvider>
         </NotificationProvider>
       </AuthProvider>
       <StatusBar style="light" />

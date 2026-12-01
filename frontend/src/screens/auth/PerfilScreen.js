@@ -16,6 +16,7 @@ import {
   Input,
   Row,
   Screen,
+  SuccessToast,
   makeErrorHandler,
 } from '../../components/ui';
 import { formatearRut } from '../../utils/rut';
@@ -60,22 +61,8 @@ export default function PerfilScreen({ navigation }) {
   return (
     <Screen>
       <View style={styles.container}>
-        {/* Header Hero */}
-        <View style={styles.intro}>
-          <Text style={styles.overline}>MI CUENTA / PERFIL</Text>
-          <Text style={styles.title}>Mi Perfil</Text>
-          <Text style={styles.description}>
-            Información personal, rol institucional y gestión de credenciales.
-          </Text>
-        </View>
-
         {error ? <ErrorBanner message={error} /> : null}
-        {msg ? (
-          <View style={styles.okBanner}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.primaryLight} />
-            <Text style={styles.okText}>{msg}</Text>
-          </View>
-        ) : null}
+        <SuccessToast message={msg} />
 
         {/* Card Principal de Perfil */}
         <Card elevationLevel="level2" style={styles.card}>
@@ -90,6 +77,8 @@ export default function PerfilScreen({ navigation }) {
             <Badge
               label={user?.is_active ? 'Activo' : 'Inactivo'}
               color={user?.is_active ? colors.primaryLight : colors.textMuted}
+              textColor={user?.is_active ? '#17658C' : '#58636B'}
+              prominent
             />
           </View>
 
@@ -185,16 +174,6 @@ const styles = StyleSheet.create({
     maxWidth: 680,
     alignSelf: 'center',
   },
-  intro: { marginBottom: 20 },
-  overline: {
-    fontFamily: fonts.bodyBold,
-    letterSpacing: 2,
-    color: colors.primaryLight,
-    fontSize: 10,
-    marginBottom: 5,
-  },
-  title: { color: colors.primary, fontFamily: fonts.title, fontSize: 32 },
-  description: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, marginTop: 3 },
   okBanner: {
     backgroundColor: `${colors.primaryLight}18`,
     borderRadius: radius.md,

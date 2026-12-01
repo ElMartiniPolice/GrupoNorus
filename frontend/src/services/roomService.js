@@ -53,9 +53,10 @@ export const roomService = {
    * Cambio de estado con fotografía opcional (CP-HAB-01).
    * El backend registra el cambio (estado anterior/nuevo, foto, responsable).
    */
-  async cambiarEstado(id, estado, photo) {
+  async cambiarEstado(id, estado, photo, checklist = []) {
     const form = new FormData();
     form.append('estado', String(estado));
+    form.append('checklist', JSON.stringify(checklist));
     if (photo) {
       if (Platform.OS === 'web') {
         if (photo.file instanceof Blob) {
@@ -82,6 +83,39 @@ export const roomService = {
       form,
       { headers },
     );
+    return data;
+  },
+  async checklistCargo(cargo, habitacionId = null) {
+    const { data } = await api.get('/rooms/checklists-cargo/', { params: { 'cargo__nombre': cargo } });
+    const items = data.results ?? data;
+    return items.filter((item) => item.activo && item.cargo_nombre === cargo
+      && (!item.habitacion || Number(item.habitacion) === Number(habitacionId)));
+  },
+  async checklistsCargo() {
+    const { data } = await api.get('/rooms/checklists-cargo/');
+    return data.results ?? data;
+  },
+  async crearChecklistCargo(payload) {
+    const { data } = await api.post('/rooms/checklists-cargo/', payload);
+    return data;
+  },
+  async actualizarChecklistCargo(id, payload) {
+    const { data } = await api.patch(`/rooms/checklists-cargo/${id}/`, payload);
+    return data;
+  },
+  async eliminarChecklistCargo(id) {
+    await api.delete(`/rooms/checklists-cargo/${id}/`);
+  },
+  async validarDisponible(id) {
+    const { data } = await api.post(`/rooms/habitaciones/${id}/validar-disponible/`);
+    return data;
+  },
+  async solicitudesValidacion() {
+    const { data } = await api.get('/rooms/habitaciones/solicitudes-validacion/');
+    return data.results ?? data;
+  },
+  async rechazarDisponible(id, observacion = '') {
+    const { data } = await api.post(`/rooms/habitaciones/${id}/rechazar-disponible/`, { observacion });
     return data;
   },
   /** Historial de cambios de estado de una habitación. */

@@ -8,6 +8,7 @@ CP-HAB-01: gestión de habitaciones (ADMINISTRADOR / RECEPCION).
 CP-DP-02: un OPERARIO solo ve SUS habitaciones (las de sus tareas
       asignadas o de las incidencias que reportó).
 """
+import json
 from django.db import models
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -25,6 +26,7 @@ from apps.notifications.services import notificar
 from apps.users.models import Usuario
 from .models import (
     CambioEstadoHabitacion,
+    ChecklistCargo,
     ESTADOS_HABITACION,
     Habitacion,
     ItemInventario,
@@ -34,6 +36,7 @@ from .models import (
 )
 from .serializers import (
     CambioEstadoHabitacionSerializer,
+    ChecklistCargoSerializer,
     HabitacionMiniSerializer,
     HabitacionSerializer,
     ItemInventarioSerializer,
@@ -49,6 +52,17 @@ class TipoHabitacionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = TipoHabitacion.objects.all()
     serializer_class = TipoHabitacionSerializer
     permission_classes = [IsAuthenticated]
+
+
+class ChecklistCargoViewSet(viewsets.ModelViewSet):
+    queryset = ChecklistCargo.objects.select_related('cargo').all()
+    serializer_class = ChecklistCargoSerializer
+    filterset_fields = ['cargo__nombre']
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve'):
+            return [IsAuthenticated()]
+        return [IsAdmin()]
 
 
 class HabitacionViewSet(viewsets.ModelViewSet):
@@ -83,6 +97,8 @@ class HabitacionViewSet(viewsets.ModelViewSet):
         return Response(HabitacionMiniSerializer(habitaciones, many=True).data)
 
     def get_permissions(self):
+        if self.action in ('validar_disponible', 'rechazar_disponible', 'solicitudes_validacion'):
+            return [IsAdminOrSupervisor()]
         if self.action == 'create':
             return [IsAdmin()]
         if self.action in ('update', 'partial_update') and 'asignada_a' in self.request.data:
@@ -169,20 +185,102 @@ class HabitacionViewSet(viewsets.ModelViewSet):
                 {'detail': 'Estado inválido.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        checklist = request.data.get('checklist', [])
+        if isinstance(checklist, str):
+            try:
+                checklist = json.loads(checklist)
+            except (TypeError, ValueError):
+                return Response({'detail': 'Formato de checklist inválido.'}, status=400)
+        if not isinstance(checklist, list):
+            return Response({'detail': 'Formato de checklist inválido.'}, status=400)
+        if is_operario(request.user) and (habitacion.estado, estado) not in {
+            ('SUCIA', 'LIMPIEZA'), ('LIMPIEZA', 'DISPONIBLE'),
+        }:
+            return Response({'detail': 'Housekeeping solo puede iniciar limpieza o solicitar validación de disponibilidad.'}, status=403)
+        if habitacion.estado == 'SUCIA' and estado == 'LIMPIEZA':
+            if not is_operario(request.user):
+                return Response({'detail': 'Solo housekeeping puede iniciar la limpieza.'}, status=403)
+            items = list(ChecklistCargo.objects.filter(
+                models.Q(habitacion__isnull=True) | models.Q(habitacion=habitacion),
+                cargo__nombre=request.user.rol.nombre,
+                activo=True,
+            ).values('id', 'titulo'))
+            completados = {str(x.get('id')) for x in checklist if isinstance(x, dict) and x.get('completed')}
+            if not items:
+                return Response({'detail': 'No hay checklist activo configurado para tu cargo.'}, status=400)
+            if any(str(i['id']) not in completados for i in items):
+                return Response({'detail': 'Debe completar la checklist de housekeeping.'}, status=400)
+            if not request.FILES.get('imagen'):
+                return Response({'detail': 'Adjunte una foto para iniciar la limpieza.'}, status=400)
+        if habitacion.estado == 'LIMPIEZA' and estado == 'DISPONIBLE':
+            if not is_operario(request.user):
+                return Response({'detail': 'Solo housekeeping puede solicitar la disponibilidad.'}, status=403)
+            if not request.FILES.get('imagen'):
+                return Response({'detail': 'Adjunte una foto para solicitar validación.'}, status=400)
+            if habitacion.cambios_estado.filter(pendiente_validacion=True).exists():
+                return Response({'detail': 'La habitación ya tiene una solicitud pendiente.'}, status=400)
         cambio = CambioEstadoHabitacion.objects.create(
             habitacion=habitacion,
             estado_anterior=habitacion.estado,
             estado_nuevo=estado,
             foto=request.FILES.get('imagen'),
             cambiado_por=request.user,
+            checklist=checklist,
+            pendiente_validacion=(habitacion.estado == 'LIMPIEZA' and estado == 'DISPONIBLE'),
         )
-        Habitacion.objects.filter(pk=habitacion.pk).update(estado=estado)
+        if not cambio.pendiente_validacion:
+            Habitacion.objects.filter(pk=habitacion.pk).update(estado=estado)
         return Response(
             CambioEstadoHabitacionSerializer(
                 cambio, context={'request': request},
             ).data,
             status=status.HTTP_201_CREATED,
         )
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAdminOrSupervisor], url_path='validar-disponible')
+    def validar_disponible(self, request, pk=None):
+        habitacion = self.get_object()
+        cambio = habitacion.cambios_estado.filter(pendiente_validacion=True, estado_nuevo='DISPONIBLE').first()
+        if not cambio:
+            return Response({'detail': 'No hay una solicitud pendiente de validación.'}, status=400)
+        cambio.pendiente_validacion = False
+        cambio.resultado_validacion = 'APROBADA'
+        cambio.validado_por = request.user
+        cambio.validado_en = timezone.now()
+        cambio.save(update_fields=['pendiente_validacion', 'resultado_validacion', 'validado_por', 'validado_en'])
+        Habitacion.objects.filter(pk=habitacion.pk).update(estado='DISPONIBLE')
+        return Response(CambioEstadoHabitacionSerializer(cambio, context={'request': request}).data)
+
+    @action(detail=False, methods=['get'], url_path='solicitudes-validacion', permission_classes=[IsAdminOrSupervisor])
+    def solicitudes_validacion(self, request):
+        solicitudes = CambioEstadoHabitacion.objects.filter(
+            pendiente_validacion=True,
+            estado_nuevo='DISPONIBLE',
+        ).select_related('habitacion', 'cambiado_por', 'validado_por').order_by('fecha')
+        return Response(CambioEstadoHabitacionSerializer(
+            solicitudes, many=True, context={'request': request},
+        ).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAdminOrSupervisor], url_path='rechazar-disponible')
+    def rechazar_disponible(self, request, pk=None):
+        habitacion = self.get_object()
+        cambio = habitacion.cambios_estado.filter(
+            pendiente_validacion=True,
+            estado_nuevo='DISPONIBLE',
+        ).first()
+        if not cambio:
+            return Response({'detail': 'No hay una solicitud pendiente de validación.'}, status=400)
+        observacion = str(request.data.get('observacion') or '').strip()[:255]
+        cambio.pendiente_validacion = False
+        cambio.resultado_validacion = 'RECHAZADA'
+        cambio.observacion_validacion = observacion
+        cambio.validado_por = request.user
+        cambio.validado_en = timezone.now()
+        cambio.save(update_fields=[
+            'pendiente_validacion', 'resultado_validacion', 'observacion_validacion',
+            'validado_por', 'validado_en',
+        ])
+        return Response(CambioEstadoHabitacionSerializer(cambio, context={'request': request}).data)
 
     @action(detail=True, methods=['get'])
     def cambios_estado(self, request, pk=None):
@@ -264,7 +362,7 @@ class RegistroEstadiaViewSet(viewsets.ModelViewSet):
         estadia.salida = timezone.localdate()
         estadia.save(update_fields=['salida'])
         Habitacion.objects.filter(pk=estadia.habitacion_id).update(
-            estado='LIMPIEZA',
+            estado='SUCIA',
         )
         return Response(
             RegistroEstadiaSerializer(estadia, context={'request': request}).data
