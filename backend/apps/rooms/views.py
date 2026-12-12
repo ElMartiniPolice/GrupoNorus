@@ -241,13 +241,15 @@ class HabitacionViewSet(viewsets.ModelViewSet):
                 return Response({'detail': 'Formato de checklist inválido.'}, status=400)
         if not isinstance(checklist, list):
             return Response({'detail': 'Formato de checklist inválido.'}, status=400)
-        if is_operario(request.user) and (habitacion.estado, estado) not in {
-            ('SUCIA', 'LIMPIEZA'), ('LIMPIEZA', 'DISPONIBLE'),
-        }:
+        transiciones_housekeeping = {
+            ('SUCIA', 'LIMPIEZA'),        # iniciar limpieza tras check-out
+            ('DISPONIBLE', 'LIMPIEZA'),   # limpieza/repaso de habitación lista
+            ('MANTENCION', 'LIMPIEZA'),   # limpieza tras mantención
+            ('LIMPIEZA', 'DISPONIBLE'),   # terminar y solicitar validación
+        }
+        if is_operario(request.user) and (habitacion.estado, estado) not in transiciones_housekeeping:
             return Response({'detail': 'Housekeeping solo puede iniciar limpieza o solicitar validación de disponibilidad.'}, status=403)
-        if habitacion.estado == 'SUCIA' and estado == 'LIMPIEZA':
-            if not is_operario(request.user):
-                return Response({'detail': 'Solo housekeeping puede iniciar la limpieza.'}, status=403)
+        if estado == 'LIMPIEZA' and is_operario(request.user):
             items = list(ChecklistCargo.objects.filter(
                 models.Q(habitacion__isnull=True) | models.Q(habitacion=habitacion),
                 sede=habitacion.sede,
@@ -255,9 +257,9 @@ class HabitacionViewSet(viewsets.ModelViewSet):
                 activo=True,
             ).values('id', 'titulo'))
             completados = {str(x.get('id')) for x in checklist if isinstance(x, dict) and x.get('completed')}
-            if not items:
-                return Response({'detail': 'No hay checklist activo configurado para tu cargo.'}, status=400)
-            if any(str(i['id']) not in completados for i in items):
+            # La checklist solo es obligatoria si el administrador configuró
+            # puntos para este cargo; si no hay puntos, basta la fotografía.
+            if items and any(str(i['id']) not in completados for i in items):
                 return Response({'detail': 'Debe completar la checklist de housekeeping.'}, status=400)
             if not request.FILES.get('imagen'):
                 return Response({'detail': 'Adjunte una foto para iniciar la limpieza.'}, status=400)

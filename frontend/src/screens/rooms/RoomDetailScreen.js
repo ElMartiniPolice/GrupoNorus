@@ -235,7 +235,8 @@ export default function RoomDetailScreen({ route }) {
 
   const cambiarEstado = (nuevo) => {
     if (room.estado === nuevo) return;
-    if (esOperario && room.estado === 'SUCIA' && nuevo === 'LIMPIEZA') {
+    // Housekeeping: cualquier inicio de limpieza pide checklist + fotografía.
+    if (esOperario && nuevo === 'LIMPIEZA') {
       setChecklistItems((items) => items.map((item) => ({ ...item, completed: false })));
       setEstadoPendiente(nuevo);
       setChecklistVisible(true);
@@ -462,7 +463,11 @@ export default function RoomDetailScreen({ route }) {
             <View style={styles.head}>
               <View style={styles.sectionHeading}><Ionicons name="options-outline" size={22} color={colors.primaryLight} /><Text style={styles.subtitulo}>Actualizar estado</Text></View>
             </View>
-            <Text style={styles.helpText}>Selecciona el nuevo estado. Se registrará el cambio en el historial de la habitación.</Text>
+            <Text style={styles.helpText}>
+              {esOperario
+                ? 'Como housekeeping puedes iniciar la limpieza (desde Sucia, Disponible o Mantención) o solicitar la disponibilidad al terminar. Requiere fotografía.'
+                : 'Selecciona el nuevo estado. Se registrará el cambio en el historial de la habitación.'}
+            </Text>
             {checklistVisible ? (
               <View style={{ marginVertical: spacing.md }}>
                 <Text style={styles.subtitulo}>Checklist para iniciar la limpieza</Text>
@@ -475,6 +480,13 @@ export default function RoomDetailScreen({ route }) {
                     <Text style={styles.checklistEmptyText}>
                       Pide al administrador que agregue puntos para {user?.rol_nombre || 'tu cargo'} en todas las habitaciones o para la habitación {habLabel(room)}.
                     </Text>
+                    <Button
+                      title="Continuar sin checklist (solo fotografía)"
+                      onPress={() => enviarChecklist(checklistItems)}
+                      disabled={!foto || busy}
+                      style={{ marginTop: spacing.sm }}
+                    />
+                    {!foto ? <Text style={styles.checklistEmptyText}>Adjunta primero una fotografía para continuar.</Text> : null}
                   </View>
                 ) : (
                   <ChecklistComponent title="Tareas requeridas" items={checklistItems} onSave={enviarChecklist} />
@@ -503,26 +515,35 @@ export default function RoomDetailScreen({ route }) {
                 />
               </View>
             ) : null}
-            <View style={styles.estadoRow}>
-              {ESTADOS_HABITACION.map((estado) => {
-                const selected = room.estado === estado;
-                const color = roomEstadoColor[estado] || colors.primaryLight;
-                return (
-                  <TouchableOpacity
-                    key={estado}
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: busy || selected, selected }}
-                    style={[styles.estadoBtn, selected && styles.estadoBtnActual]}
-                    onPress={() => cambiarEstado(estado)}
-                    disabled={busy || selected}
-                  >
-                    <View style={[styles.estadoIcon, { backgroundColor: color + '20' }]}><Ionicons name={ESTADO_ICON[estado]} size={21} color={estado === 'OCUPADA' ? '#926410' : color} /></View>
-                    <Text style={[styles.estadoName, { color: roomEstadoTextColor[estado] || color }]}>{ESTADO_TEXTO[estado]}</Text>
-                    {selected ? <View style={styles.actualPill}><Ionicons name="checkmark" size={12} color={colors.primary} /><Text style={styles.actualLabel}>Actual</Text></View> : <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            {esOperario && room.estado === 'OCUPADA' ? (
+              <Text style={styles.helpText}>
+                La habitación está ocupada: los cambios de estado los gestiona Recepción (check-out).
+              </Text>
+            ) : (
+              <View style={styles.estadoRow}>
+                {(esOperario
+                  ? (room.estado === 'LIMPIEZA' ? ['DISPONIBLE'] : ['LIMPIEZA'])
+                  : ESTADOS_HABITACION
+                ).map((estado) => {
+                  const selected = room.estado === estado;
+                  const color = roomEstadoColor[estado] || colors.primaryLight;
+                  return (
+                    <TouchableOpacity
+                      key={estado}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: busy || selected, selected }}
+                      style={[styles.estadoBtn, selected && styles.estadoBtnActual]}
+                      onPress={() => cambiarEstado(estado)}
+                      disabled={busy || selected}
+                    >
+                      <View style={[styles.estadoIcon, { backgroundColor: color + '20' }]}><Ionicons name={ESTADO_ICON[estado]} size={21} color={estado === 'OCUPADA' ? '#926410' : color} /></View>
+                      <Text style={[styles.estadoName, { color: roomEstadoTextColor[estado] || color }]}>{ESTADO_TEXTO[estado]}</Text>
+                      {selected ? <View style={styles.actualPill}><Ionicons name="checkmark" size={12} color={colors.primary} /><Text style={styles.actualLabel}>Actual</Text></View> : <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </Card>
         ) : null}
 

@@ -23,6 +23,8 @@ export default function RoomsScreen({ navigation }) {
   const { logout, user } = useAuth();
   const { width } = useWindowDimensions();
   const esAdmin = user?.rol_nombre === 'ADMINISTRADOR';
+  const esOperario = user?.rol_nombre === 'OPERARIO';
+  const esHousekeeping = String(user?.area_nombre || '').trim().toUpperCase() === 'HOUSEKEEPING';
   const puedeAsignar = esAdmin || user?.rol_nombre === 'SUPERVISOR';
   const [rooms, setRooms] = useState(null);
   const [tipos, setTipos] = useState([]);
@@ -70,17 +72,26 @@ export default function RoomsScreen({ navigation }) {
   useEffect(() => { load(); }, [load]);
   useFocusEffect(useCallback(() => { load(true); }, [load]));
 
-  const counts = useMemo(() => {
-    const tally = { TODAS: rooms?.length || 0 };
-    STATES.slice(1).forEach((s) => { tally[s.id] = (rooms || []).filter((r) => r.estado === s.id).length; });
-    return tally;
-  }, [rooms]);
+  // CP-DP-02 (ajuste): una mucama solo lista SUS habitaciones asignadas.
+  // (El acceso a habitaciones de sus tareas/incidencias sigue disponible
+  // desde el detalle de cada tarea; mantención ve las de sus tareas.)
+  const roomsVisibles = useMemo(() => (
+    esOperario && esHousekeeping
+      ? (rooms || []).filter((r) => String(r.asignada_a?.id ?? '') === String(user?.id ?? ''))
+      : rooms
+  ), [rooms, esOperario, esHousekeeping, user?.id]);
 
-  const filtered = useMemo(() => (rooms || []).filter((r) => {
+  const counts = useMemo(() => {
+    const tally = { TODAS: roomsVisibles?.length || 0 };
+    STATES.slice(1).forEach((s) => { tally[s.id] = (roomsVisibles || []).filter((r) => r.estado === s.id).length; });
+    return tally;
+  }, [roomsVisibles]);
+
+  const filtered = useMemo(() => (roomsVisibles || []).filter((r) => {
     const matchEstado = estado === 'TODAS' || r.estado === estado;
     const matchSearch = String(habLabel(r)).toLowerCase().includes(search.trim().toLowerCase());
     return matchEstado && matchSearch;
-  }), [rooms, estado, search]);
+  }), [roomsVisibles, estado, search]);
 
   const gridWidth = width >= 1180 ? '31.8%' : width >= 710 ? '48.7%' : '100%';
 

@@ -23,7 +23,14 @@ from PIL import Image
 from apps.evidence.models import EvidenciaFotografica
 from apps.incidents.models import Incidencia
 from apps.notifications.models import Notificacion
-from apps.rooms.models import Habitacion, ItemInventario, PlantillaInventario, RegistroEstadia, TipoHabitacion
+from apps.rooms.models import (
+    ChecklistCargo,
+    Habitacion,
+    ItemInventario,
+    PlantillaInventario,
+    RegistroEstadia,
+    TipoHabitacion,
+)
 from apps.rooms.services import aplicar_plantilla_a_habitacion
 from apps.tasks.models import AsignacionTarea, HistorialEstadoTarea
 from apps.users.models import Area, Rol, Sede, Usuario, SEDES_DEMO
@@ -198,6 +205,27 @@ class Command(BaseCommand):
         Habitacion.objects.filter(pk=h105.pk).update(asignada_a=valentina)
         Habitacion.objects.filter(pk__in=[h.pk for h in habs_prov[:3]]).update(asignada_a=camila)
         Habitacion.objects.filter(pk__in=[h.pk for h in habs_luum[:3]]).update(asignada_a=antonia)
+
+        # ------------------------------------------------------------------
+        # 3.2 Checklist por cargo (HU-11): puntos que housekeeping debe
+        # completar (con fotografía) para iniciar la limpieza de una
+        # habitación. Sin esto, el flujo SUCIA → LIMPIEZA queda bloqueado.
+        # ------------------------------------------------------------------
+        puntos_housekeeping = [
+            'Retirar sábanas, fundas y toallas usadas',
+            'Reponer blanquería y amenities',
+            'Limpiar baño y cocina',
+            'Aspirar y trapear pisos',
+            'Vaciar basurero y revisar minubar',
+        ]
+        for sede_item in sedes.values():
+            for orden, titulo in enumerate(puntos_housekeeping):
+                ChecklistCargo.objects.get_or_create(
+                    sede=sede_item,
+                    cargo=rol_operario,
+                    titulo=titulo,
+                    defaults={'orden': orden, 'activo': True},
+                )
 
         # ------------------------------------------------------------------
         # 3.1 Plantillas de inventario predeterminadas por tipo
