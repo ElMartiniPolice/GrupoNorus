@@ -41,6 +41,7 @@ import ChecklistsScreen from '../screens/admin/ChecklistsScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+const DESKTOP_SIDEBAR_WIDTH = 244;
 
 // Icon names from @expo/vector-icons (Ionicons subset)
 // Professional icon mapping using vector icons (fallback to emoji if font fails)
@@ -216,8 +217,8 @@ function MainTabs() {
       tabBar={(props) => desktop
         ? <DesktopSidebar {...props} unreadCount={unreadCount} />
         : <BottomTabBar {...props} />}
-      sceneContainerStyle={desktop ? { marginLeft: 244 } : undefined}
       screenOptions={({ route }) => ({
+        tabBarPosition: desktop ? 'left' : 'bottom',
         headerShown: !desktop,
         headerTitleAlign: 'center',
         headerStyle: { backgroundColor: colors.primary },
@@ -226,7 +227,7 @@ function MainTabs() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: desktop
-          ? { position: 'absolute', left: 0, top: 0, bottom: 0, width: 244, height: '100%', borderTopWidth: 0 }
+          ? { width: DESKTOP_SIDEBAR_WIDTH, borderTopWidth: 0 }
           : { backgroundColor: colors.white, borderTopColor: colors.border, height: 66, paddingTop: 5 },
         tabBarLabelStyle: { fontFamily: fonts.body, fontSize: 11 },
         tabBarIcon: ({ color }) => (
@@ -324,7 +325,7 @@ export default function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  sidebar: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 244, zIndex: 3, backgroundColor: colors.primary, paddingHorizontal: 16, paddingTop: 34, paddingBottom: 22 },
+  sidebar: { width: DESKTOP_SIDEBAR_WIDTH, height: '100%', flexShrink: 0, boxSizing: 'border-box', zIndex: 3, backgroundColor: colors.primary, paddingHorizontal: 16, paddingTop: 34, paddingBottom: 22 },
   sidebarBrand: { paddingHorizontal: 16, marginBottom: 30 },
   sidebarLogo: { fontFamily: fonts.title, fontSize: 38, color: colors.white, letterSpacing: 3 },
   sidebarLogoSmall: { fontFamily: fonts.bodyBold, fontSize: 9, color: colors.primarySoft, letterSpacing: 2, marginTop: -4 },
