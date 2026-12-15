@@ -26,6 +26,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('evidence', '0007_objetoencontrado_imagen_opcional'),
+        ('rooms', '0011_alter_habitacion_options_and_more'),
         ('users', '0004_sede_usuario_sede'),
     ]
 

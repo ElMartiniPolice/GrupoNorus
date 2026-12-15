@@ -27,6 +27,7 @@ def asignar_sede(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
+        ('rooms', '0011_alter_habitacion_options_and_more'),
         ('tasks', '0002_initial'),
         ('users', '0004_sede_usuario_sede'),
     ]
