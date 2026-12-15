@@ -39,6 +39,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('incidents', '0005_incidencia_asignada_en_incidencia_iniciada_en_and_more'),
+        ('rooms', '0011_alter_habitacion_options_and_more'),
         ('users', '0004_sede_usuario_sede'),
     ]
 
